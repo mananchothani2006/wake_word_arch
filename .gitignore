@@ -1,0 +1,13 @@
+# Ignore the heavy dataset folder
+data/
+
+# Ignore the virtual environment
+speech/
+
+# Ignore the trained model weights
+*.pth
+wakeword_model.pth
+
+# Ignore Python cache files (industry standard)
+__pycache__/
+*.pyc
