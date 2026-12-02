@@ -12,8 +12,6 @@ BATCH_SIZE = 32
 EPOCHS = 40 # Increased to allow the new, deeper brain to learn smoothly
 # --------------
 
-print(f"Targeting Wake Word: {CUSTOM_WORD}")
-
 class WakeWordDataset(Dataset):
     def __init__(self, custom_word):
         BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -126,14 +124,8 @@ def collate_fn(batch):
         targets.append(label)
     return torch.stack(tensors), torch.tensor(targets)
 
-dataset = WakeWordDataset(CUSTOM_WORD)
-dataloader = DataLoader(
-    dataset, 
-    batch_size=BATCH_SIZE, 
-    shuffle=True, 
-    collate_fn=collate_fn, 
-    num_workers=0        
-)
+dataset = None
+dataloader = None
 
 # 3. ARCHITECTURE (The Upgraded Brain)
 class WakeWordCNN(nn.Module):
@@ -169,41 +161,58 @@ class WakeWordCNN(nn.Module):
         x = self.dropout(x)
         x = self.relu1(self.fc1(x)) 
         return self.fc2(x)
-device = "cuda" if torch.cuda.is_available() else "cpu"
-model = WakeWordCNN().to(device)
-optimizer = optim.Adam(model.parameters(), lr=0.0001)
 
-# --- THE SCHEDULER ---
-# Every 10 Epochs, cut the learning rate in half to lock in precision
-scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=10, gamma=0.5)
-criterion = nn.CrossEntropyLoss()
 
-print(f"Training on {device}...")
+def main():
+    print(f"Targeting Wake Word: {CUSTOM_WORD}")
+    dataset = WakeWordDataset(CUSTOM_WORD)
+    dataloader = DataLoader(
+        dataset,
+        batch_size=BATCH_SIZE,
+        shuffle=True,
+        collate_fn=collate_fn,
+        num_workers=0,
+    )
 
-# 4. THE FIXED TRAINING LOOP
-for epoch in range(EPOCHS):
-    epoch_loss = 0.0 
-    
-    for data, target in dataloader:
-        data, target = data.to(device), target.to(device)
-        optimizer.zero_grad()
-        
-        output = model(data)
-        loss = criterion(output, target)
-        loss.backward()
-        optimizer.step()
-        
-        epoch_loss += loss.item()
-        
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache() 
-        
-    # Step the scheduler down after each epoch
-    scheduler.step()
-        
-    average_loss = epoch_loss / len(dataloader)
-    print(f"Epoch {epoch+1} | Average Loss: {average_loss:.4f}")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = WakeWordCNN().to(device)
+    optimizer = optim.Adam(model.parameters(), lr=0.0001)
 
-# SAVE THE BRAIN
-torch.save(model.state_dict(), "wakeword_model.pth")
-print("\nModel saved to wakeword_model.pth. Training complete.")
+    # --- THE SCHEDULER ---
+    # Every 10 Epochs, cut the learning rate in half to lock in precision
+    scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=10, gamma=0.5)
+    criterion = nn.CrossEntropyLoss()
+
+    print(f"Training on {device}...")
+
+    # 4. THE FIXED TRAINING LOOP
+    for epoch in range(EPOCHS):
+        epoch_loss = 0.0
+
+        for data, target in dataloader:
+            data, target = data.to(device), target.to(device)
+            optimizer.zero_grad()
+
+            output = model(data)
+            loss = criterion(output, target)
+            loss.backward()
+            optimizer.step()
+
+            epoch_loss += loss.item()
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        # Step the scheduler down after each epoch
+        scheduler.step()
+
+        average_loss = epoch_loss / len(dataloader)
+        print(f"Epoch {epoch+1} | Average Loss: {average_loss:.4f}")
+
+    # SAVE THE BRAIN
+    torch.save(model.state_dict(), "wakeword_model.pth")
+    print("\nModel saved to wakeword_model.pth. Training complete.")
+
+
+if __name__ == "__main__":
+    main()
